@@ -1,0 +1,245 @@
+﻿CREATE DATABASE ProyectoProgramacionGESAVI
+GO
+USE ProyectoProgramacionGESAVI
+GO
+
+-------------------------------------------------
+-- TABLAS ORIGINALES
+-------------------------------------------------
+CREATE TABLE Usuarios
+(
+    UsuarioID INT IDENTITY(1,1),
+    Nombre VARCHAR(50) NOT NULL,
+    CorreoElectronico VARCHAR(50) NOT NULL,
+    Telefono VARCHAR(50) NOT NULL,
+    CONSTRAINT PK_USUARIOID PRIMARY KEY(UsuarioID)
+)
+GO
+
+CREATE TABLE Tecnicos
+(
+    TecnicoID INT IDENTITY(1,1),
+    Nombre VARCHAR(50) NOT NULL,
+    Especialidad VARCHAR(50) NOT NULL,
+    CONSTRAINT PK_TECNICOSID PRIMARY KEY(TecnicoID)
+)
+GO
+
+CREATE TABLE Equipos
+(
+    EquipoID INT IDENTITY(1,1),
+    TipoEquipo VARCHAR(50) NOT NULL,
+    Modelo VARCHAR(50) NOT NULL,
+    UsuarioID INT,
+    CONSTRAINT FK_USUARIOID FOREIGN KEY (UsuarioID) REFERENCES Usuarios(UsuarioID),
+    CONSTRAINT PK_EQUIPOID PRIMARY KEY(EquipoID)
+)
+GO
+
+CREATE TABLE Reparaciones
+(
+    ReparacionID INT IDENTITY(1,1),
+    EquipoID INT,
+    FechaSolicitud DATE NOT NULL,
+    Estado VARCHAR(50) NOT NULL,
+    CONSTRAINT FK_EQUIPOID FOREIGN KEY (EquipoID) REFERENCES Equipos(EquipoID),
+    CONSTRAINT PK_REPARACIONID PRIMARY KEY(ReparacionID)
+)
+GO
+
+CREATE TABLE DetallesReparacion
+(
+    DetalleID INT IDENTITY(1,1),
+    ReparacionID INT,
+    Descripcion VARCHAR(50) NOT NULL,
+    FechaInicio DATE NOT NULL,
+    FechaFin DATE NOT NULL,
+    Estado VARCHAR(50) NOT NULL,
+    CONSTRAINT FK_REPARACIONID FOREIGN KEY (ReparacionID) REFERENCES Reparaciones(ReparacionID),
+    CONSTRAINT PK_DETALLEID PRIMARY KEY(DetalleID)
+)
+GO
+
+CREATE TABLE Asignaciones
+(
+    AsignacionID INT IDENTITY(1,1),
+    ReparacionID INT,
+    TecnicoID INT,
+    FechaAsignacion DATE NOT NULL,
+    CONSTRAINT FK_REPARACIONIDI FOREIGN KEY (ReparacionID) REFERENCES Reparaciones(ReparacionID),
+    CONSTRAINT FK_TECNICOID FOREIGN KEY (TecnicoID) REFERENCES Tecnicos(TecnicoID),
+    CONSTRAINT PK_ASIGNACIONID PRIMARY KEY(AsignacionID)
+)
+GO
+
+-------------------------------------------------
+-- NUEVAS TABLAS PARA LOGIN Y ROLES
+-------------------------------------------------
+CREATE TABLE Roles
+(
+    RolID INT IDENTITY(1,1),
+    NombreRol VARCHAR(50) NOT NULL,
+    CONSTRAINT PK_RolID PRIMARY KEY (RolID)
+)
+GO
+
+INSERT INTO Roles (NombreRol) VALUES ('Tecnico');
+INSERT INTO Roles (NombreRol) VALUES ('Administrativo');
+GO
+
+CREATE TABLE LoginTecnicos
+(
+    LoginID INT IDENTITY(1,1),
+    TecnicoID INT NOT NULL,
+    UsuarioLogin VARCHAR(50) NOT NULL UNIQUE,
+    ContraseñaHash VARCHAR(255) NOT NULL,
+    RolID INT NOT NULL,
+    CONSTRAINT PK_LoginID PRIMARY KEY (LoginID),
+    CONSTRAINT FK_TecnicoLogin FOREIGN KEY (TecnicoID) REFERENCES Tecnicos(TecnicoID),
+    CONSTRAINT FK_RolLogin FOREIGN KEY (RolID) REFERENCES Roles(RolID)
+)
+GO
+
+-------------------------------------------------
+-- PROCEDIMIENTOS CRUD DE USUARIOS
+-------------------------------------------------
+CREATE PROCEDURE sp_AgregarUsuario
+    @Nombre VARCHAR(50),
+    @CorreoElectronico VARCHAR(50),
+    @Telefono VARCHAR(50)
+AS
+BEGIN
+    INSERT INTO Usuarios (Nombre, CorreoElectronico, Telefono)
+    VALUES (@Nombre, @CorreoElectronico, @Telefono);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarUsuarios
+AS
+BEGIN
+    SELECT UsuarioID, Nombre, CorreoElectronico, Telefono
+    FROM Usuarios;
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarUsuarioPorID
+    @UsuarioID INT
+AS
+BEGIN
+    SELECT UsuarioID, Nombre, CorreoElectronico, Telefono
+    FROM Usuarios
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+CREATE PROCEDURE sp_ModificarUsuario
+    @UsuarioID INT,
+    @Nombre VARCHAR(50),
+    @CorreoElectronico VARCHAR(50),
+    @Telefono VARCHAR(50)
+AS
+BEGIN
+    UPDATE Usuarios
+    SET Nombre = @Nombre,
+        CorreoElectronico = @CorreoElectronico,
+        Telefono = @Telefono
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarUsuario
+    @UsuarioID INT
+AS
+BEGIN
+    DELETE FROM Usuarios
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+-------------------------------------------------
+-- PROCEDIMIENTOS CRUD DE LOGIN DE TECNICOS
+-------------------------------------------------
+CREATE PROCEDURE sp_AgregarLoginTecnico
+    @TecnicoID INT,
+    @UsuarioLogin VARCHAR(50),
+    @ContraseñaHash VARCHAR(255),
+    @RolID INT
+AS
+BEGIN
+    INSERT INTO LoginTecnicos (TecnicoID, UsuarioLogin, ContraseñaHash, RolID)
+    VALUES (@TecnicoID, @UsuarioLogin, @ContraseñaHash, @RolID);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarLoginsTecnicos
+AS
+BEGIN
+    SELECT L.LoginID, T.Nombre AS NombreTecnico, L.UsuarioLogin, R.NombreRol
+    FROM LoginTecnicos L
+    INNER JOIN Tecnicos T ON L.TecnicoID = T.TecnicoID
+    INNER JOIN Roles R ON L.RolID = R.RolID;
+END
+GO
+
+CREATE PROCEDURE sp_ModificarLoginTecnico
+    @LoginID INT,
+    @UsuarioLogin VARCHAR(50),
+    @ContraseñaHash VARCHAR(255),
+    @RolID INT
+AS
+BEGIN
+    UPDATE LoginTecnicos
+    SET UsuarioLogin = @UsuarioLogin,
+        ContraseñaHash = @ContraseñaHash,
+        RolID = @RolID
+    WHERE LoginID = @LoginID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarLoginTecnico
+    @LoginID INT
+AS
+BEGIN
+    DELETE FROM LoginTecnicos WHERE LoginID = @LoginID;
+END
+GO
+
+-------------------------------------------------
+-- PROCEDIMIENTO VALIDAR LOGIN
+-------------------------------------------------
+CREATE PROCEDURE sp_ValidarLoginTecnico
+    @UsuarioLogin VARCHAR(50),
+    @ContraseñaHash VARCHAR(255)
+AS
+BEGIN
+    SELECT L.LoginID, T.Nombre AS NombreTecnico, R.NombreRol
+    FROM LoginTecnicos L
+    INNER JOIN Tecnicos T ON L.TecnicoID = T.TecnicoID
+    INNER JOIN Roles R ON L.RolID = R.RolID
+    WHERE L.UsuarioLogin = @UsuarioLogin
+      AND L.ContraseñaHash = @ContraseñaHash;
+END
+GO
+
+-------------------------------------------------
+-- PROCEDIMIENTO ORIGINAL DE CONSULTA DE TECNICOS
+-------------------------------------------------
+CREATE PROCEDURE Consulta
+AS
+BEGIN
+    SELECT TecnicoID, Nombre, Especialidad FROM Tecnicos;
+END
+
+CREATE OR ALTER PROCEDURE sp_ValidarLoginTecnico
+    @UsuarioLogin VARCHAR(50),
+    @ContraseñaHash VARCHAR(255)
+AS
+BEGIN
+    SELECT L.LoginID, T.Nombre AS NombreTecnico, R.RolID, R.NombreRol
+    FROM LoginTecnicos L
+    INNER JOIN Tecnicos T ON L.TecnicoID = T.TecnicoID
+    INNER JOIN Roles R ON L.RolID = R.RolID
+    WHERE L.UsuarioLogin = @UsuarioLogin
+      AND L.ContraseñaHash = @ContraseñaHash;
+END
+GO
